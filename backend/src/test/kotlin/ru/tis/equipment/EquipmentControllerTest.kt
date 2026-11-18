@@ -1,0 +1,105 @@
+package ru.tis.equipment
+
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Test
+import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.delete
+import org.springframework.test.web.servlet.get
+import org.springframework.test.web.servlet.post
+import org.springframework.test.web.servlet.put
+import org.springframework.test.web.servlet.setup.MockMvcBuilders
+import org.springframework.web.server.ResponseStatusException
+
+@DisplayName("EquipmentController")
+class EquipmentControllerTest {
+
+    private val service = mockk<EquipmentService>()
+    private lateinit var mockMvc: MockMvc
+
+    private val equipment = Equipment(1L, "16К20", EquipmentType.LATHE, "001")
+
+    @BeforeEach
+    fun setUp() {
+        mockMvc = MockMvcBuilders.standaloneSetup(EquipmentController(service)).build()
+    }
+
+    @Test
+    @DisplayName("должен вернуть список оборудования")
+    fun shouldReturnEquipmentList() {
+        every { service.findAll() } returns listOf(equipment)
+
+        mockMvc.get("/api/equipment")
+            .andExpect { status { isOk() } }
+            .andExpect { jsonPath("$[0].name") { value("16К20") } }
+            .andExpect { jsonPath("$[0].type") { value("LATHE") } }
+    }
+
+    @Test
+    @DisplayName("должен вернуть запись по id")
+    fun shouldReturnEquipmentById() {
+        every { service.findById(1L) } returns equipment
+
+        mockMvc.get("/api/equipment/1")
+            .andExpect { status { isOk() } }
+            .andExpect { jsonPath("$.inventoryNumber") { value("001") } }
+    }
+
+    @Test
+    @DisplayName("должен вернуть 404 при обращении к несуществующей записи")
+    fun shouldReturnNotFoundForMissingEquipment() {
+        every { service.findById(99L) } throws ResponseStatusException(HttpStatus.NOT_FOUND, "not found")
+
+        mockMvc.get("/api/equipment/99")
+            .andExpect { status { isNotFound() } }
+    }
+
+    @Test
+    @DisplayName("должен создать оборудование и вернуть 201")
+    fun shouldCreateEquipment() {
+        every { service.create(any()) } returns equipment
+
+        mockMvc.post("/api/equipment") {
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"name":"16К20","type":"LATHE","inventoryNumber":"001"}"""
+        }.andExpect { status { isCreated() } }
+            .andExpect { jsonPath("$.name") { value("16К20") } }
+    }
+
+    @Test
+    @DisplayName("должен вернуть 400 при пустом обязательном поле")
+    fun shouldReturnBadRequestWhenRequiredFieldIsMissing() {
+        mockMvc.post("/api/equipment") {
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"name":"","type":"LATHE","inventoryNumber":"001"}"""
+        }.andExpect { status { isBadRequest() } }
+    }
+
+    @Test
+    @DisplayName("должен обновить оборудование и вернуть обновлённую запись")
+    fun shouldUpdateEquipment() {
+        every { service.update(eq(1L), any()) } returns equipment
+
+        mockMvc.put("/api/equipment/1") {
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"name":"6Р12","type":"MILLING","inventoryNumber":"002"}"""
+        }.andExpect { status { isOk() } }
+            .andExpect { jsonPath("$.name") { value("16К20") } }
+    }
+
+    @Test
+    @DisplayName("должен удалить оборудование и вернуть 204")
+    fun shouldDeleteEquipment() {
+        every { service.delete(1L) } returns Unit
+
+        mockMvc.delete("/api/equipment/1")
+            .andExpect { status { isNoContent() } }
+
+        verify { service.delete(1L) }
+    }
+}
