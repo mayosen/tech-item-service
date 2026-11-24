@@ -53,10 +53,13 @@ cd backend
 
 | Метод | Эндпоинт | Описание |
 |-------|----------|----------|
-| GET | `/api/equipment` | список оборудования |
+| GET | `/api/equipment` | список оборудования (поддерживает `?search=` и `?type=`) |
+| GET | `/api/equipment?search=…` | поиск по названию или инвентарному номеру (без учёта регистра) |
+| GET | `/api/equipment?type=LATHE` | фильтр по типу оборудования |
 | GET | `/api/equipment/{id}` | оборудование по id |
 | POST | `/api/equipment` | создать |
 | PUT | `/api/equipment/{id}` | обновить |
+| PUT | `/api/equipment/{id}/maintenance-date` | назначить/изменить дату следующего ТО (`{"nextMaintenanceDate":"2026-12-20"}`) |
 | DELETE | `/api/equipment/{id}` | удалить |
 
 ### Конфигурация окружения

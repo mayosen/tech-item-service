@@ -47,6 +47,37 @@ body {
 
 .toolbar {
   margin: 16px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 260px;
+}
+
+.search-input {
+  flex: 1;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.filters select {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 14px;
+  color: var(--text);
+  background: var(--panel);
 }
 
 .btn {
@@ -136,6 +167,12 @@ body {
 .modal h2 {
   margin-top: 0;
   font-size: 18px;
+}
+
+.modal-note {
+  margin: 0 0 12px;
+  font-size: 14px;
+  color: var(--muted);
 }
 
 .modal label {

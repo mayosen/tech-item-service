@@ -89,6 +89,7 @@ npm run build               # type-check + прод-сборка
 - `docs/decisions/001-TIS-init.md` — стек, роли, seam под auth.
 - `docs/decisions/002-Tech-Notes.md` — технические выводы (Spring Boot 4.1.2, порт 5433, Liquibase, тесты).
 - `docs/decisions/003-Sprint-1.md` — результаты спринта 1 (user stories и их покрытие).
+- `docs/decisions/004-Sprint-2.md` — результаты спринта 2 (поиск, фильтрация, планирование ТО).
 
 ## Definition of Done
 

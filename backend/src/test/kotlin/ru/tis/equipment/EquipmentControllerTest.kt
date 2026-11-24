@@ -3,6 +3,7 @@ package ru.tis.equipment
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import java.time.LocalDate
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -32,12 +33,32 @@ class EquipmentControllerTest {
     @Test
     @DisplayName("должен вернуть список оборудования")
     fun shouldReturnEquipmentList() {
-        every { service.findAll() } returns listOf(equipment)
+        every { service.search(null, null) } returns listOf(equipment)
 
         mockMvc.get("/api/equipment")
             .andExpect { status { isOk() } }
             .andExpect { jsonPath("$[0].name") { value("16К20") } }
             .andExpect { jsonPath("$[0].type") { value("LATHE") } }
+    }
+
+    @Test
+    @DisplayName("должен вернуть отфильтрованный по типу список")
+    fun shouldReturnFilteredListWhenTypeIsProvided() {
+        every { service.search(null, EquipmentType.MILLING) } returns listOf(equipment)
+
+        mockMvc.get("/api/equipment") { param("type", "MILLING") }
+            .andExpect { status { isOk() } }
+            .andExpect { jsonPath("$[0].type") { value("LATHE") } }
+    }
+
+    @Test
+    @DisplayName("должен вернуть результат поиска по запросу")
+    fun shouldReturnSearchResultsWhenQueryProvided() {
+        every { service.search("16", null) } returns listOf(equipment)
+
+        mockMvc.get("/api/equipment") { param("search", "16") }
+            .andExpect { status { isOk() } }
+            .andExpect { jsonPath("$[0].name") { value("16К20") } }
     }
 
     @Test
@@ -90,6 +111,28 @@ class EquipmentControllerTest {
             content = """{"name":"6Р12","type":"MILLING","inventoryNumber":"002"}"""
         }.andExpect { status { isOk() } }
             .andExpect { jsonPath("$.name") { value("16К20") } }
+    }
+
+    @Test
+    @DisplayName("должен назначить дату следующего ТО")
+    fun shouldUpdateMaintenanceDate() {
+        val date = LocalDate.of(2026, 12, 20)
+        every { service.updateMaintenanceDate(1L, date) } returns equipment.copy(nextMaintenanceDate = date)
+
+        mockMvc.put("/api/equipment/1/maintenance-date") {
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"nextMaintenanceDate":"2026-12-20"}"""
+        }.andExpect { status { isOk() } }
+            .andExpect { jsonPath("$.nextMaintenanceDate") { value("2026-12-20") } }
+    }
+
+    @Test
+    @DisplayName("должен вернуть 400, если дата ТО не указана")
+    fun shouldReturnBadRequestWhenMaintenanceDateIsMissing() {
+        mockMvc.put("/api/equipment/1/maintenance-date") {
+            contentType = MediaType.APPLICATION_JSON
+            content = """{}"""
+        }.andExpect { status { isBadRequest() } }
     }
 
     @Test
