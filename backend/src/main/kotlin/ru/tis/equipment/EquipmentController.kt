@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 
@@ -17,7 +18,10 @@ import org.springframework.web.bind.annotation.RestController
 class EquipmentController(private val service: EquipmentService) {
 
     @GetMapping
-    fun list(): List<Equipment> = service.findAll()
+    fun list(
+        @RequestParam(required = false) search: String?,
+        @RequestParam(required = false) type: EquipmentType?,
+    ): List<Equipment> = service.search(search, type)
 
     @GetMapping("/{id}")
     fun get(@PathVariable id: Long): Equipment = service.findById(id)
@@ -30,6 +34,12 @@ class EquipmentController(private val service: EquipmentService) {
     @PutMapping("/{id}")
     fun update(@PathVariable id: Long, @Valid @RequestBody request: EquipmentRequest): Equipment =
         service.update(id, request)
+
+    @PutMapping("/{id}/maintenance-date")
+    fun updateMaintenanceDate(
+        @PathVariable id: Long,
+        @Valid @RequestBody request: MaintenanceRequest,
+    ): Equipment = service.updateMaintenanceDate(id, request.nextMaintenanceDate)
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)

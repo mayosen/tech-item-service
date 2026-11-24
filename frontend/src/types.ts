@@ -8,6 +8,11 @@ export const EQUIPMENT_TYPES: { code: string; label: string }[] = [
 export const typeLabel = (code: string): string =>
   EQUIPMENT_TYPES.find((t) => t.code === code)?.label ?? code
 
+export const formatDate = (iso?: string | null): string => {
+  if (!iso) return '—'
+  return iso
+}
+
 export type Role = 'EMPLOYEE' | 'TECHNICIAN' | 'MANAGER'
 
 export const ROLES: { code: Role; label: string }[] = [

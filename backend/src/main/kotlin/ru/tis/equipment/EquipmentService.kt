@@ -1,5 +1,6 @@
 package ru.tis.equipment
 
+import java.time.LocalDate
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.web.server.ResponseStatusException
@@ -7,7 +8,16 @@ import org.springframework.web.server.ResponseStatusException
 @Service
 class EquipmentService(private val repository: EquipmentRepository) {
 
-    fun findAll(): List<Equipment> = repository.findAll().toList()
+    fun search(search: String?, type: EquipmentType?): List<Equipment> =
+        repository.findAll()
+            .filter { equipment ->
+                val matchesSearch = search.isNullOrBlank() ||
+                    equipment.name.contains(search, ignoreCase = true) ||
+                    equipment.inventoryNumber.contains(search, ignoreCase = true)
+                val matchesType = type == null || equipment.type == type
+                matchesSearch && matchesType
+            }
+            .sortedBy { it.id }
 
     fun findById(id: Long): Equipment =
         repository.findById(id).orElseThrow { notFound(id) }
@@ -22,8 +32,14 @@ class EquipmentService(private val repository: EquipmentRepository) {
             name = request.name,
             type = request.type,
             inventoryNumber = request.inventoryNumber,
+            nextMaintenanceDate = existing.nextMaintenanceDate,
         )
         return repository.save(updated)
+    }
+
+    fun updateMaintenanceDate(id: Long, date: LocalDate): Equipment {
+        val existing = repository.findById(id).orElseThrow { notFound(id) }
+        return repository.save(existing.copy(nextMaintenanceDate = date))
     }
 
     fun delete(id: Long) {

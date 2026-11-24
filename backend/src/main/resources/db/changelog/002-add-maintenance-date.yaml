@@ -1,0 +1,11 @@
+databaseChangeLog:
+  - changeSet:
+      id: 002-add-maintenance-date
+      author: tis
+      changes:
+        - addColumn:
+            tableName: equipment
+            columns:
+              - column:
+                  name: next_maintenance_date
+                  type: DATE
