@@ -48,7 +48,7 @@
 
 ### 6. Порт PostgreSQL — 5433 (особенность окружения)
 
-docker-compose публикует PostgreSQL на хост-порт **5433** (а не 5432), т.к. на этой машине порт 5432 занят другим локальным PostgreSQL. Дефолтный `DB_URL` в `application.yml` — `jdbc:postgresql://localhost:5433/tech_item_service`. Запуск БД: `docker compose up -d`.
+docker-compose публикует PostgreSQL на хост-порт **5433** (а не 5432). Дефолтный `DB_URL` в `application.yml` — `jdbc:postgresql://localhost:5433/tech_item_service`. Запуск БД: `docker compose up -d`.
 
 ### 7. Liquibase: include-файлы указывать полным classpath-путём
 

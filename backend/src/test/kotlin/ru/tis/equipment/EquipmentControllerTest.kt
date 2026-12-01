@@ -62,6 +62,16 @@ class EquipmentControllerTest {
     }
 
     @Test
+    @DisplayName("должен вернуть оборудование, отфильтрованное по статусу ТО")
+    fun shouldReturnEquipmentFilteredByMaintenanceStatus() {
+        every { service.search(null, null, MaintenanceStatus.DUE_SOON) } returns listOf(equipment)
+
+        mockMvc.get("/api/equipment") { param("maintenanceStatus", "DUE_SOON") }
+            .andExpect { status { isOk() } }
+            .andExpect { jsonPath("$[0].name") { value("16К20") } }
+    }
+
+    @Test
     @DisplayName("должен вернуть запись по id")
     fun shouldReturnEquipmentById() {
         every { service.findById(1L) } returns equipment
