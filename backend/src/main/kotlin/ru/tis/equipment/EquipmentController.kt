@@ -21,7 +21,8 @@ class EquipmentController(private val service: EquipmentService) {
     fun list(
         @RequestParam(required = false) search: String?,
         @RequestParam(required = false) type: EquipmentType?,
-    ): List<Equipment> = service.search(search, type)
+        @RequestParam(required = false) maintenanceStatus: MaintenanceStatus?,
+    ): List<Equipment> = service.search(search, type, maintenanceStatus)
 
     @GetMapping("/{id}")
     fun get(@PathVariable id: Long): Equipment = service.findById(id)

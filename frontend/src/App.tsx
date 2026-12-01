@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Equipment, EquipmentInput, equipmentApi } from './api/equipment'
-import { Role, ROLES, EQUIPMENT_TYPES, typeLabel, formatDate } from './types'
+import { Role, ROLES, EQUIPMENT_TYPES, MAINTENANCE_STATUSES, typeLabel, formatDate, maintenanceStatusLabel } from './types'
 import { EquipmentForm } from './components/EquipmentForm'
 import { ConfirmDialog } from './components/ConfirmDialog'
 import { PlanMaintenanceDialog } from './components/PlanMaintenanceDialog'
@@ -10,6 +10,7 @@ export default function App() {
   const [role, setRole] = useState<Role>('EMPLOYEE')
   const [search, setSearch] = useState('')
   const [typeFilter, setTypeFilter] = useState('')
+  const [statusFilter, setStatusFilter] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [formOpen, setFormOpen] = useState(false)
@@ -24,6 +25,7 @@ export default function App() {
         await equipmentApi.list({
           search: search.trim() || undefined,
           type: typeFilter || undefined,
+          maintenanceStatus: statusFilter || undefined,
         }),
       )
     } catch (e) {
@@ -31,7 +33,7 @@ export default function App() {
     } finally {
       setLoading(false)
     }
-  }, [search, typeFilter])
+  }, [search, typeFilter, statusFilter])
 
   useEffect(() => {
     load()
@@ -102,6 +104,14 @@ export default function App() {
                 </option>
               ))}
             </select>
+            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+              <option value="">Все статусы</option>
+              {MAINTENANCE_STATUSES.map((s) => (
+                <option key={s.code} value={s.code}>
+                  {s.label}
+                </option>
+              ))}
+            </select>
           </div>
           <button className="btn primary" onClick={() => { setEditing(null); setFormOpen(true) }}>
             Добавить оборудование
@@ -114,7 +124,7 @@ export default function App() {
           <p className="muted">Загрузка…</p>
         ) : items.length === 0 ? (
           <p className="empty">
-            {search.trim() || typeFilter
+            {search.trim() || typeFilter || statusFilter
               ? 'Оборудование по заданным условиям не найдено'
               : 'Оборудование отсутствует'}
           </p>
@@ -126,6 +136,7 @@ export default function App() {
                 <th>Тип</th>
                 <th>Инвентарный номер</th>
                 <th>Дата след. ТО</th>
+                <th>Статус ТО</th>
                 <th />
               </tr>
             </thead>
@@ -136,6 +147,13 @@ export default function App() {
                   <td>{typeLabel(item.type)}</td>
                   <td>{item.inventoryNumber}</td>
                   <td>{formatDate(item.nextMaintenanceDate)}</td>
+                  <td>
+                    {item.maintenanceStatus && (
+                      <span className={`badge badge-${item.maintenanceStatus.toLowerCase()}`}>
+                        {maintenanceStatusLabel(item.maintenanceStatus)}
+                      </span>
+                    )}
+                  </td>
                   <td className="actions">
                     {role === 'TECHNICIAN' && (
                       <button

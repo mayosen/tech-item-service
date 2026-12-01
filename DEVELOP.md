@@ -2,17 +2,13 @@
 
 Информационная система учёта и планирования технического обслуживания оборудования.
 
-## Структура проекта
+Документация проекта разнесена по файлам:
 
-```
-tech-item-service/
-├── backend/            # Kotlin + Spring Boot (REST API), Gradle
-├── frontend/           # React + Vite (TypeScript)
-├── docker-compose.yml  # PostgreSQL (и, далее, backend/frontend)
-└── docs/
-    ├── decisions/      # решения и тех-заметки
-    └── Бэклог.md       # техническое задание
-```
+- `docs/ARCH.md` — **архитектура** проекта (стек, слои, модель, поток данных).
+- `docs/API.md` — **интерфейс серверной части** (REST API, форматы, коды ответов).
+- `docs/decisions/` — решения и тех-заметки.
+
+Здесь — только то, что нужно для локальной разработки: сборка, тесты, запуск.
 
 ## Предварительные требования
 
@@ -49,22 +45,11 @@ cd backend
 
 Или из IntelliJ IDEA: запустить `TechItemServiceApplication`.
 
-Приложение стартует на `http://localhost:8080`. API:
-
-| Метод | Эндпоинт | Описание |
-|-------|----------|----------|
-| GET | `/api/equipment` | список оборудования (поддерживает `?search=` и `?type=`) |
-| GET | `/api/equipment?search=…` | поиск по названию или инвентарному номеру (без учёта регистра) |
-| GET | `/api/equipment?type=LATHE` | фильтр по типу оборудования |
-| GET | `/api/equipment/{id}` | оборудование по id |
-| POST | `/api/equipment` | создать |
-| PUT | `/api/equipment/{id}` | обновить |
-| PUT | `/api/equipment/{id}/maintenance-date` | назначить/изменить дату следующего ТО (`{"nextMaintenanceDate":"2026-12-20"}`) |
-| DELETE | `/api/equipment/{id}` | удалить |
+Приложение стартует на `http://localhost:8080`. Описание эндпоинтов и форматов — в `docs/API.md`.
 
 ### Конфигурация окружения
 
-По умолчанию backend подключается к `localhost:5433` (docker-compose публикует PostgreSQL на хост-порт **5433**, т.к. порт 5432 на этой машине занят локальным PostgreSQL). При необходимости переопределить переменными окружения:
+По умолчанию backend подключается к `localhost:5433` (docker-compose публикует PostgreSQL на хост-порт **5433**). При необходимости переопределить переменными окружения:
 `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`.
 
 ### Про сборку

@@ -4,6 +4,7 @@ export interface Equipment {
   type: string
   inventoryNumber: string
   nextMaintenanceDate?: string | null
+  maintenanceStatus?: string | null
 }
 
 export interface EquipmentInput {
@@ -15,6 +16,7 @@ export interface EquipmentInput {
 export interface EquipmentFilter {
   search?: string
   type?: string
+  maintenanceStatus?: string
 }
 
 const BASE = '/api/equipment'
@@ -34,6 +36,7 @@ export const equipmentApi = {
     const params = new URLSearchParams()
     if (filter.search) params.set('search', filter.search)
     if (filter.type) params.set('type', filter.type)
+    if (filter.maintenanceStatus) params.set('maintenanceStatus', filter.maintenanceStatus)
     const qs = params.toString()
     return fetch(qs ? `${BASE}?${qs}` : BASE).then((r) => handle<Equipment[]>(r))
   },
