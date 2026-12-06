@@ -33,7 +33,7 @@ class EquipmentControllerTest {
     @Test
     @DisplayName("должен вернуть список оборудования")
     fun shouldReturnEquipmentList() {
-        every { service.search(null, null) } returns listOf(equipment)
+        every { service.search(null, null, null, null, null) } returns listOf(equipment)
 
         mockMvc.get("/api/equipment")
             .andExpect { status { isOk() } }
@@ -44,7 +44,7 @@ class EquipmentControllerTest {
     @Test
     @DisplayName("должен вернуть отфильтрованный по типу список")
     fun shouldReturnFilteredListWhenTypeIsProvided() {
-        every { service.search(null, EquipmentType.MILLING) } returns listOf(equipment)
+        every { service.search(null, EquipmentType.MILLING, null, null, null) } returns listOf(equipment)
 
         mockMvc.get("/api/equipment") { param("type", "MILLING") }
             .andExpect { status { isOk() } }
@@ -54,7 +54,7 @@ class EquipmentControllerTest {
     @Test
     @DisplayName("должен вернуть результат поиска по запросу")
     fun shouldReturnSearchResultsWhenQueryProvided() {
-        every { service.search("16", null) } returns listOf(equipment)
+        every { service.search("16", null, null, null, null) } returns listOf(equipment)
 
         mockMvc.get("/api/equipment") { param("search", "16") }
             .andExpect { status { isOk() } }
@@ -64,10 +64,22 @@ class EquipmentControllerTest {
     @Test
     @DisplayName("должен вернуть оборудование, отфильтрованное по статусу ТО")
     fun shouldReturnEquipmentFilteredByMaintenanceStatus() {
-        every { service.search(null, null, MaintenanceStatus.DUE_SOON) } returns listOf(equipment)
+        every { service.search(null, null, MaintenanceStatus.DUE_SOON, null, null) } returns listOf(equipment)
 
         mockMvc.get("/api/equipment") { param("maintenanceStatus", "DUE_SOON") }
             .andExpect { status { isOk() } }
+            .andExpect { jsonPath("$[0].name") { value("16К20") } }
+    }
+
+    @Test
+    @DisplayName("должен передать в сервис параметры сортировки")
+    fun shouldPassSortParameters() {
+        every { service.search(null, null, null, EquipmentSortField.NAME, SortDirection.ASC) } returns listOf(equipment)
+
+        mockMvc.get("/api/equipment") {
+            param("sortBy", "NAME")
+            param("sortDir", "ASC")
+        }.andExpect { status { isOk() } }
             .andExpect { jsonPath("$[0].name") { value("16К20") } }
     }
 
@@ -154,5 +166,42 @@ class EquipmentControllerTest {
             .andExpect { status { isNoContent() } }
 
         verify { service.delete(1L) }
+    }
+
+    @Test
+    @DisplayName("должен зарегистрировать выполненное ТО и вернуть 201")
+    fun shouldRegisterMaintenanceRecord() {
+        val record = MaintenanceRecord(1L, 1L, LocalDate.of(2026, 12, 1), "Замена масла")
+        every { service.addMaintenanceRecord(eq(1L), any()) } returns record
+
+        mockMvc.post("/api/equipment/1/maintenance-records") {
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"maintenanceDate":"2026-12-01","description":"Замена масла"}"""
+        }.andExpect { status { isCreated() } }
+            .andExpect { jsonPath("$.maintenanceDate") { value("2026-12-01") } }
+            .andExpect { jsonPath("$.description") { value("Замена масла") } }
+    }
+
+    @Test
+    @DisplayName("должен вернуть 400 при пустом описании выполненного ТО")
+    fun shouldReturnBadRequestWhenDescriptionIsMissing() {
+        mockMvc.post("/api/equipment/1/maintenance-records") {
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"maintenanceDate":"2026-12-01","description":""}"""
+        }.andExpect { status { isBadRequest() } }
+    }
+
+    @Test
+    @DisplayName("должен вернуть историю обслуживания оборудования")
+    fun shouldReturnMaintenanceHistory() {
+        val records = listOf(
+            MaintenanceRecord(2L, 1L, LocalDate.of(2026, 12, 10), "ТО декабрь"),
+            MaintenanceRecord(1L, 1L, LocalDate.of(2026, 11, 5), "ТО ноябрь"),
+        )
+        every { service.getMaintenanceHistory(1L) } returns records
+
+        mockMvc.get("/api/equipment/1/maintenance-records")
+            .andExpect { status { isOk() } }
+            .andExpect { jsonPath("$[0].description") { value("ТО декабрь") } }
     }
 }
