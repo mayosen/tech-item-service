@@ -7,6 +7,18 @@ export interface Equipment {
   maintenanceStatus?: string | null
 }
 
+export interface MaintenanceRecord {
+  id: number
+  equipmentId: number
+  maintenanceDate: string
+  description: string
+}
+
+export interface MaintenanceRecordInput {
+  maintenanceDate: string
+  description: string
+}
+
 export interface EquipmentInput {
   name: string
   type: string
@@ -17,6 +29,8 @@ export interface EquipmentFilter {
   search?: string
   type?: string
   maintenanceStatus?: string
+  sortBy?: string
+  sortDir?: 'ASC' | 'DESC'
 }
 
 const BASE = '/api/equipment'
@@ -37,6 +51,8 @@ export const equipmentApi = {
     if (filter.search) params.set('search', filter.search)
     if (filter.type) params.set('type', filter.type)
     if (filter.maintenanceStatus) params.set('maintenanceStatus', filter.maintenanceStatus)
+    if (filter.sortBy) params.set('sortBy', filter.sortBy)
+    if (filter.sortDir) params.set('sortDir', filter.sortDir)
     const qs = params.toString()
     return fetch(qs ? `${BASE}?${qs}` : BASE).then((r) => handle<Equipment[]>(r))
   },
@@ -58,6 +74,14 @@ export const equipmentApi = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ nextMaintenanceDate: date }),
     }).then((r) => handle<Equipment>(r)),
+  addMaintenanceRecord: (id: number, input: MaintenanceRecordInput): Promise<MaintenanceRecord> =>
+    fetch(`${BASE}/${id}/maintenance-records`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    }).then((r) => handle<MaintenanceRecord>(r)),
+  getMaintenanceHistory: (id: number): Promise<MaintenanceRecord[]> =>
+    fetch(`${BASE}/${id}/maintenance-records`).then((r) => handle<MaintenanceRecord[]>(r)),
   remove: (id: number): Promise<void> =>
     fetch(`${BASE}/${id}`, { method: 'DELETE' }).then((r) => handle<void>(r)),
 }

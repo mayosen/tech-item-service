@@ -20,9 +20,9 @@ body {
 }
 
 .app {
-  max-width: 900px;
+  max-width: 1200px;
   margin: 0 auto;
-  padding: 24px;
+  padding: 20px 16px;
 }
 
 .header {
@@ -72,12 +72,19 @@ body {
 }
 
 .filters select {
-  padding: 8px 10px;
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  padding: 8px 28px 8px 10px;
   border: 1px solid var(--border);
   border-radius: 6px;
   font-size: 14px;
   color: var(--text);
-  background: var(--panel);
+  background-color: var(--panel);
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 12px;
 }
 
 .btn {
@@ -118,12 +125,34 @@ body {
   text-align: left;
   padding: 10px 14px;
   border-bottom: 1px solid var(--border);
+  white-space: nowrap;
 }
 
 .table th {
   background: #fafbfc;
   font-size: 13px;
   color: var(--muted);
+}
+
+.sortable-header {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.sortable-header:hover,
+.sortable-header.active {
+  color: var(--text);
+}
+
+.sortable-header svg {
+  flex-shrink: 0;
 }
 
 .table .actions {
@@ -133,6 +162,74 @@ body {
 
 .table .actions .btn + .btn {
   margin-left: 8px;
+}
+
+.icon-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.icon-btn:hover {
+  border-color: var(--muted);
+}
+
+.icon-btn.danger {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.icon-btn + .icon-btn {
+  margin-left: 6px;
+}
+
+.icon-btn[data-tooltip]::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 8px;
+  background: var(--text);
+  color: var(--panel);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  border-radius: 4px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+  z-index: 20;
+}
+
+.icon-btn[data-tooltip]::before {
+  content: '';
+  position: absolute;
+  bottom: calc(100% + 3px);
+  left: 50%;
+  transform: translateX(-50%);
+  border: 5px solid transparent;
+  border-top-color: var(--text);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+  z-index: 20;
+}
+
+.icon-btn[data-tooltip]:hover::after,
+.icon-btn[data-tooltip]:hover::before,
+.icon-btn[data-tooltip]:focus-visible::after,
+.icon-btn[data-tooltip]:focus-visible::before {
+  opacity: 1;
 }
 
 .empty,
@@ -202,7 +299,8 @@ body {
 }
 
 .modal input,
-.modal select {
+.modal select,
+.modal textarea {
   display: block;
   width: 100%;
   margin-top: 4px;
@@ -211,6 +309,59 @@ body {
   border-radius: 6px;
   font-size: 14px;
   color: var(--text);
+  font-family: inherit;
+}
+
+.modal textarea {
+  resize: vertical;
+}
+
+.modal select {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  padding-right: 28px;
+  background-color: var(--panel);
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 12px;
+}
+
+.history-dropdown td {
+  padding: 0;
+  background: #fafbfc;
+  white-space: normal;
+}
+
+.table tr.row-open > td {
+  background: #eef3ff;
+}
+
+.history-dropdown-empty {
+  padding: 10px 14px 10px 44px;
+}
+
+.history-dropdown-list {
+  list-style: none;
+  margin: 0;
+  padding: 8px 14px 10px 44px;
+}
+
+.history-dropdown-item {
+  display: flex;
+  gap: 12px;
+  padding: 5px 0;
+  font-size: 13px;
+}
+
+.history-dropdown-item + .history-dropdown-item {
+  border-top: 1px solid var(--border);
+}
+
+.history-dropdown-date {
+  color: var(--muted);
+  white-space: nowrap;
 }
 
 .modal-actions {

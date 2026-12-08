@@ -2,6 +2,7 @@ package ru.tis.equipment
 
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
+import java.util.Comparator
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.web.server.ResponseStatusException
@@ -9,6 +10,7 @@ import org.springframework.web.server.ResponseStatusException
 @Service
 class EquipmentService(
     private val repository: EquipmentRepository,
+    private val maintenanceRecordRepository: MaintenanceRecordRepository,
     private val today: () -> LocalDate = { LocalDate.now() },
 ) {
 
@@ -16,6 +18,8 @@ class EquipmentService(
         search: String?,
         type: EquipmentType?,
         maintenanceStatus: MaintenanceStatus? = null,
+        sortBy: EquipmentSortField? = null,
+        sortDir: SortDirection? = null,
     ): List<Equipment> =
         repository.findAll()
             .filter { equipment ->
@@ -27,7 +31,35 @@ class EquipmentService(
             }
             .map { withStatus(it) }
             .filter { maintenanceStatus == null || it.maintenanceStatus == maintenanceStatus }
-            .sortedBy { it.id }
+            .let { sort(it, sortBy, sortDir) }
+
+    private fun sort(
+        items: List<Equipment>,
+        sortBy: EquipmentSortField?,
+        sortDir: SortDirection?,
+    ): List<Equipment> {
+        if (sortBy == null) {
+            return items.sortedBy { it.id }
+        }
+        val comparator: Comparator<Equipment> = when (sortBy) {
+            EquipmentSortField.NAME -> compareBy { it.name.lowercase() }
+            EquipmentSortField.TYPE -> compareBy { it.type }
+            EquipmentSortField.INVENTORY_NUMBER -> compareBy { it.inventoryNumber.lowercase() }
+            EquipmentSortField.NEXT_MAINTENANCE_DATE -> Comparator { a, b ->
+                val da = a.nextMaintenanceDate
+                val db = b.nextMaintenanceDate
+                when {
+                    da == null && db == null -> 0
+                    da == null -> 1
+                    db == null -> -1
+                    else -> da.compareTo(db)
+                }
+            }
+            EquipmentSortField.MAINTENANCE_STATUS ->
+                compareBy { it.maintenanceStatus ?: MaintenanceStatus.OK }
+        }
+        return items.sortedWith(if (sortDir == SortDirection.DESC) comparator.reversed() else comparator)
+    }
 
     fun findById(id: Long): Equipment =
         withStatus(repository.findById(id).orElseThrow { notFound(id) })
@@ -57,6 +89,27 @@ class EquipmentService(
             throw notFound(id)
         }
         repository.deleteById(id)
+    }
+
+    fun addMaintenanceRecord(equipmentId: Long, request: MaintenanceRecordRequest): MaintenanceRecord {
+        val equipment = repository.findById(equipmentId).orElseThrow { notFound(equipmentId) }
+        if (equipment.nextMaintenanceDate != null && !equipment.nextMaintenanceDate.isAfter(today())) {
+            repository.save(equipment.copy(nextMaintenanceDate = null))
+        }
+        return maintenanceRecordRepository.save(
+            MaintenanceRecord(
+                equipmentId = equipmentId,
+                maintenanceDate = request.maintenanceDate,
+                description = request.description.trim(),
+            ),
+        )
+    }
+
+    fun getMaintenanceHistory(equipmentId: Long): List<MaintenanceRecord> {
+        if (!repository.existsById(equipmentId)) {
+            throw notFound(equipmentId)
+        }
+        return maintenanceRecordRepository.findByEquipmentIdOrderByMaintenanceDateDesc(equipmentId)
     }
 
     private fun toEntity(request: EquipmentRequest) = Equipment(

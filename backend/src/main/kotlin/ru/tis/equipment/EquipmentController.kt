@@ -22,7 +22,9 @@ class EquipmentController(private val service: EquipmentService) {
         @RequestParam(required = false) search: String?,
         @RequestParam(required = false) type: EquipmentType?,
         @RequestParam(required = false) maintenanceStatus: MaintenanceStatus?,
-    ): List<Equipment> = service.search(search, type, maintenanceStatus)
+        @RequestParam(required = false) sortBy: EquipmentSortField?,
+        @RequestParam(required = false) sortDir: SortDirection?,
+    ): List<Equipment> = service.search(search, type, maintenanceStatus, sortBy, sortDir)
 
     @GetMapping("/{id}")
     fun get(@PathVariable id: Long): Equipment = service.findById(id)
@@ -41,6 +43,17 @@ class EquipmentController(private val service: EquipmentService) {
         @PathVariable id: Long,
         @Valid @RequestBody request: MaintenanceRequest,
     ): Equipment = service.updateMaintenanceDate(id, request.nextMaintenanceDate)
+
+    @PostMapping("/{id}/maintenance-records")
+    @ResponseStatus(HttpStatus.CREATED)
+    fun addMaintenanceRecord(
+        @PathVariable id: Long,
+        @Valid @RequestBody request: MaintenanceRecordRequest,
+    ): MaintenanceRecord = service.addMaintenanceRecord(id, request)
+
+    @GetMapping("/{id}/maintenance-records")
+    fun getMaintenanceHistory(@PathVariable id: Long): List<MaintenanceRecord> =
+        service.getMaintenanceHistory(id)
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)

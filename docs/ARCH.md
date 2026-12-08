@@ -27,8 +27,8 @@ tech-item-service/
     ├── ARCH.md         # этот файл — архитектура
     ├── API.md          # интерфейс серверной части (REST API)
     ├── decisions/      # решения и тех-заметки
-    └── Бэклог.md       # техническое задание
 ```
+Техзадание и user stories — `extra/Backlog.md`.
 
 ## Backend
 
@@ -39,12 +39,15 @@ EquipmentController → EquipmentService → EquipmentRepository (Spring Data JD
 ```
 
 - **Контроллер** (`EquipmentController`) — REST-слой, маппит HTTP-запросы на сервис, валидирует тело запроса (`jakarta.validation`).
-- **Сервис** (`EquipmentService`) — бизнес-логика: поиск/фильтрация, CRUD, планирование ТО, **вычисление статуса ТО** на лету. Дата «сегодня» инъектируется (`today`) для тестируемости.
-- **Репозиторий** (`EquipmentRepository`) — Spring Data JDBC, мапит camelCase → snake_case (`inventoryNumber` → `inventory_number`).
+- **Сервис** (`EquipmentService`) — бизнес-логика: поиск/фильтрация, **сортировка**, CRUD, планирование ТО, **вычисление статуса ТО** на лету, **регистрация выполненного ТО и история обслуживания**. При регистрации выполненного ТО, если `nextMaintenanceDate` наступила/просрочена (≤ сегодня), она сбрасывается в `null`. Сортировка — in-memory (по `NAME`/`TYPE`/`INVENTORY_NUMBER`/`NEXT_MAINTENANCE_DATE`/`MAINTENANCE_STATUS`); по умолчанию — по возрастанию `id`. Дата «сегодня» инъектируется (`today`) для тестируемости.
+- **Репозитории** (`EquipmentRepository`, `MaintenanceRecordRepository`) — Spring Data JDBC, мапят camelCase → snake_case (`inventoryNumber` → `inventory_number`, `maintenanceDate` → `maintenance_date`).
+
+**Логирование запросов/ответов:** `RequestLoggingFilter` (`ru.tis`, servlet-фильтр) логирует входящий HTTP-запрос (метод, путь, тело) **до** бизнес-логики и исходящий ответ (статус, длительность, тело) **в конце** — как при успехе, так и при ошибке. Тело ответа кэшируется через `ContentCachingResponseWrapper`; тело запроса читается фильтром заранее и отдаётся обработчику через обёртку с повторяемым чтением (`RepeatableReadRequestWrapper`).
 
 Доменная модель:
 
 - `Equipment(id, name, type, inventoryNumber, nextMaintenanceDate, maintenanceStatus)` — `maintenanceStatus` transient, вычисляется, **не персистится**.
+- `MaintenanceRecord(id, equipmentId, maintenanceDate, description)` — запись о выполненном ТО, привязана к оборудованию.
 - `EquipmentType` — LATHE / MILLING / DRILLING / GRINDING (коды; русские названия мапит фронт).
 - `MaintenanceStatus` — OK / DUE_SOON / OVERDUE.
 
@@ -56,7 +59,9 @@ EquipmentController → EquipmentService → EquipmentRepository (Spring Data JD
 
 React + Vite (TypeScript), SPA-реестр оборудования (CRUD).
 
-- Компоненты: `EquipmentForm`, `PlanMaintenanceDialog`, `ConfirmDialog`.
+- Компоненты: `EquipmentForm`, `PlanMaintenanceDialog`, `RegisterMaintenanceDialog`, `ConfirmDialog`, `IconButton`.
+- История обслуживания — **встроенный выпадающий список** в строке таблицы (не модальное окно): открывается по иконке «История», закрывается по той же иконке или клику по строке; записи — дочерний список с отступом слева.
+- Иконки действий в таблице — набор **lucide-react** (`CalendarPlus`, `ClipboardCheck`, `History`, `Pencil`, `Trash2`); у `IconButton` всплывающая подсказка на наведении (CSS `data-tooltip`) и `aria-label`.
 - Общение с backend — через `src/api/equipment.ts` (REST по `/api`).
 - Dev-сервер Vite проксирует `/api` на backend (`http://localhost:8080`) — см. `vite.config.ts`.
 - Роли — переключатель в шапке (см. выше).

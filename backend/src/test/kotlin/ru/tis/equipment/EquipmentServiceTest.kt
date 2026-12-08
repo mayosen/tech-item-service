@@ -15,7 +15,8 @@ import kotlin.test.assertFailsWith
 class EquipmentServiceTest {
 
     private val repository = mockk<EquipmentRepository>()
-    private val service = EquipmentService(repository)
+    private val maintenanceRecordRepository = mockk<MaintenanceRecordRepository>()
+    private val service = EquipmentService(repository, maintenanceRecordRepository)
 
     @Test
     @DisplayName("должен вернуть все записи оборудования без фильтров")
@@ -199,7 +200,7 @@ class EquipmentServiceTest {
     @DisplayName("должен пометить оборудование как OVERDUE, если дата ТО уже прошла")
     fun shouldMarkOverdueWhenDateIsInPast() {
         val fixedToday = LocalDate.of(2026, 12, 1)
-        val service = EquipmentService(repository, { fixedToday })
+        val service = EquipmentService(repository, maintenanceRecordRepository, { fixedToday })
         val overdue = equipment(1L).copy(nextMaintenanceDate = fixedToday.minusDays(1))
         every { repository.findAll() } returns listOf(overdue)
 
@@ -212,7 +213,7 @@ class EquipmentServiceTest {
     @DisplayName("должен пометить оборудование как DUE_SOON, если до ТО 7 дней или меньше")
     fun shouldMarkDueSoonWithinSevenDays() {
         val fixedToday = LocalDate.of(2026, 12, 1)
-        val service = EquipmentService(repository, { fixedToday })
+        val service = EquipmentService(repository, maintenanceRecordRepository, { fixedToday })
         val dueToday = equipment(1L).copy(nextMaintenanceDate = fixedToday)
         val dueInSeven = equipment(2L).copy(nextMaintenanceDate = fixedToday.plusDays(7))
         every { repository.findAll() } returns listOf(dueToday, dueInSeven)
@@ -226,7 +227,7 @@ class EquipmentServiceTest {
     @DisplayName("должен пометить оборудование как OK, если до ТО больше 7 дней или дата не назначена")
     fun shouldMarkOkWhenMoreThanSevenDaysOrNoDate() {
         val fixedToday = LocalDate.of(2026, 12, 1)
-        val service = EquipmentService(repository, { fixedToday })
+        val service = EquipmentService(repository, maintenanceRecordRepository, { fixedToday })
         val later = equipment(1L).copy(nextMaintenanceDate = fixedToday.plusDays(8))
         val noDate = equipment(2L).copy(nextMaintenanceDate = null)
         every { repository.findAll() } returns listOf(later, noDate)
@@ -240,7 +241,7 @@ class EquipmentServiceTest {
     @DisplayName("должен фильтровать оборудование по статусу ТО")
     fun shouldFilterEquipmentByMaintenanceStatus() {
         val fixedToday = LocalDate.of(2026, 12, 1)
-        val service = EquipmentService(repository, { fixedToday })
+        val service = EquipmentService(repository, maintenanceRecordRepository, { fixedToday })
         val dueSoon = equipment(1L).copy(nextMaintenanceDate = fixedToday.plusDays(2))
         val ok = equipment(2L, "6Р12", "002", EquipmentType.MILLING).copy(nextMaintenanceDate = fixedToday.plusDays(30))
         val overdue = equipment(3L, "2Н135", "003", EquipmentType.DRILLING).copy(nextMaintenanceDate = fixedToday.minusDays(2))
@@ -249,6 +250,173 @@ class EquipmentServiceTest {
         val result = service.search(null, null, MaintenanceStatus.DUE_SOON)
 
         assertEquals(listOf(1L), result.map { it.id })
+    }
+
+    @Test
+    @DisplayName("должен зарегистрировать выполненное ТО для существующего оборудования")
+    fun shouldAddMaintenanceRecordForExistingEquipment() {
+        val date = LocalDate.of(2026, 12, 1)
+        val request = MaintenanceRecordRequest(date, "Замена масла")
+        every { repository.findById(1L) } returns Optional.of(equipment(1L))
+        every { maintenanceRecordRepository.save(any()) } answers { firstArg() }
+
+        val created = service.addMaintenanceRecord(1L, request)
+
+        assertEquals(1L, created.equipmentId)
+        assertEquals(date, created.maintenanceDate)
+        assertEquals("Замена масла", created.description)
+        verify { maintenanceRecordRepository.save(any()) }
+    }
+
+    @Test
+    @DisplayName("должен вернуть 404 при регистрации ТО для несуществующего оборудования")
+    fun shouldThrowNotFoundWhenAddingRecordForMissingEquipment() {
+        every { repository.findById(99L) } returns Optional.empty()
+
+        val exception = assertFailsWith<ResponseStatusException> {
+            service.addMaintenanceRecord(99L, MaintenanceRecordRequest(LocalDate.of(2026, 12, 1), "ТО"))
+        }
+
+        assertEquals(404, exception.statusCode.value())
+    }
+
+    @Test
+    @DisplayName("должен вернуть историю обслуживания от новых к старым")
+    fun shouldReturnMaintenanceHistoryNewestFirst() {
+        val records = listOf(
+            MaintenanceRecord(2L, 1L, LocalDate.of(2026, 12, 10), "ТО декабрь"),
+            MaintenanceRecord(1L, 1L, LocalDate.of(2026, 11, 5), "ТО ноябрь"),
+        )
+        every { repository.existsById(1L) } returns true
+        every { maintenanceRecordRepository.findByEquipmentIdOrderByMaintenanceDateDesc(1L) } returns records
+
+        val result = service.getMaintenanceHistory(1L)
+
+        assertEquals(listOf(2L, 1L), result.map { it.id })
+    }
+
+    @Test
+    @DisplayName("должен вернуть 404 при получении истории несуществующего оборудования")
+    fun shouldThrowNotFoundWhenGettingHistoryForMissingEquipment() {
+        every { repository.existsById(99L) } returns false
+
+        val exception = assertFailsWith<ResponseStatusException> { service.getMaintenanceHistory(99L) }
+
+        assertEquals(404, exception.statusCode.value())
+    }
+
+    @Test
+    @DisplayName("должен сбросить дату следующего ТО при регистрации, если она просрочена")
+    fun shouldResetMaintenanceDateWhenOverdue() {
+        val fixedToday = LocalDate.of(2026, 12, 1)
+        val service = EquipmentService(repository, maintenanceRecordRepository, { fixedToday })
+        val overdue = equipment(1L).copy(nextMaintenanceDate = fixedToday.minusDays(1))
+        every { repository.findById(1L) } returns Optional.of(overdue)
+        var saved: Equipment? = null
+        every { repository.save(any()) } answers { saved = firstArg(); firstArg() }
+        every { maintenanceRecordRepository.save(any()) } answers { firstArg() }
+
+        service.addMaintenanceRecord(1L, MaintenanceRecordRequest(fixedToday, "Замена масла"))
+
+        assertEquals(null, saved?.nextMaintenanceDate)
+    }
+
+    @Test
+    @DisplayName("должен сбросить дату следующего ТО при регистрации, если она сегодня")
+    fun shouldResetMaintenanceDateWhenDueToday() {
+        val fixedToday = LocalDate.of(2026, 12, 1)
+        val service = EquipmentService(repository, maintenanceRecordRepository, { fixedToday })
+        val dueToday = equipment(1L).copy(nextMaintenanceDate = fixedToday)
+        every { repository.findById(1L) } returns Optional.of(dueToday)
+        var saved: Equipment? = null
+        every { repository.save(any()) } answers { saved = firstArg(); firstArg() }
+        every { maintenanceRecordRepository.save(any()) } answers { firstArg() }
+
+        service.addMaintenanceRecord(1L, MaintenanceRecordRequest(fixedToday, "ТО"))
+
+        assertEquals(null, saved?.nextMaintenanceDate)
+    }
+
+    @Test
+    @DisplayName("должен сохранить дату следующего ТО при регистрации, если она в будущем")
+    fun shouldKeepMaintenanceDateWhenInFuture() {
+        val fixedToday = LocalDate.of(2026, 12, 1)
+        val service = EquipmentService(repository, maintenanceRecordRepository, { fixedToday })
+        val future = equipment(1L).copy(nextMaintenanceDate = fixedToday.plusDays(10))
+        every { repository.findById(1L) } returns Optional.of(future)
+        every { maintenanceRecordRepository.save(any()) } answers { firstArg() }
+
+        service.addMaintenanceRecord(1L, MaintenanceRecordRequest(fixedToday, "Профилактика"))
+
+        verify(exactly = 0) { repository.save(any()) }
+    }
+
+    @Test
+    @DisplayName("должен сортировать по id по возрастанию, если сортировка не задана")
+    fun shouldSortByIdWhenNoSortField() {
+        every { repository.findAll() } returns listOf(equipment(3L), equipment(1L), equipment(2L))
+
+        val result = service.search(null, null)
+
+        assertEquals(listOf(1L, 2L, 3L), result.map { it.id })
+    }
+
+    @Test
+    @DisplayName("должен отсортировать по наименованию по возрастанию")
+    fun shouldSortByNameAscending() {
+        every { repository.findAll() } returns listOf(
+            equipment(1L, "6Р12", "002"),
+            equipment(2L, "16К20", "001"),
+        )
+
+        val result = service.search(null, null, null, EquipmentSortField.NAME, SortDirection.ASC)
+
+        assertEquals(listOf(2L, 1L), result.map { it.id })
+    }
+
+    @Test
+    @DisplayName("должен отсортировать по наименованию по убыванию")
+    fun shouldSortByNameDescending() {
+        every { repository.findAll() } returns listOf(
+            equipment(1L, "6Р12", "002"),
+            equipment(2L, "16К20", "001"),
+        )
+
+        val result = service.search(null, null, null, EquipmentSortField.NAME, SortDirection.DESC)
+
+        assertEquals(listOf(1L, 2L), result.map { it.id })
+    }
+
+    @Test
+    @DisplayName("должен отсортировать по дате следующего ТО, записи без даты в конце")
+    fun shouldSortByNextMaintenanceDateWithNullsLast() {
+        val fixedToday = LocalDate.of(2026, 12, 1)
+        val service = EquipmentService(repository, maintenanceRecordRepository, { fixedToday })
+        every { repository.findAll() } returns listOf(
+            equipment(1L).copy(nextMaintenanceDate = fixedToday.plusDays(5)),
+            equipment(2L, "6Р12", "002", EquipmentType.MILLING).copy(nextMaintenanceDate = null),
+            equipment(3L, "2Н135", "003", EquipmentType.DRILLING).copy(nextMaintenanceDate = fixedToday.minusDays(5)),
+        )
+
+        val result = service.search(null, null, null, EquipmentSortField.NEXT_MAINTENANCE_DATE, SortDirection.ASC)
+
+        assertEquals(listOf(3L, 1L, 2L), result.map { it.id })
+    }
+
+    @Test
+    @DisplayName("должен отсортировать по статусу ТО")
+    fun shouldSortByMaintenanceStatus() {
+        val fixedToday = LocalDate.of(2026, 12, 1)
+        val service = EquipmentService(repository, maintenanceRecordRepository, { fixedToday })
+        every { repository.findAll() } returns listOf(
+            equipment(1L).copy(nextMaintenanceDate = fixedToday.plusDays(30)),
+            equipment(2L, "6Р12", "002", EquipmentType.MILLING).copy(nextMaintenanceDate = fixedToday.plusDays(2)),
+            equipment(3L, "2Н135", "003", EquipmentType.DRILLING).copy(nextMaintenanceDate = fixedToday.minusDays(2)),
+        )
+
+        val result = service.search(null, null, null, EquipmentSortField.MAINTENANCE_STATUS, SortDirection.ASC)
+
+        assertEquals(listOf(1L, 2L, 3L), result.map { it.id })
     }
 
     private fun equipment(

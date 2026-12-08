@@ -3,3 +3,5 @@ databaseChangeLog:
       file: db/changelog/001-create-equipment.yaml
   - include:
       file: db/changelog/002-add-maintenance-date.yaml
+  - include:
+      file: db/changelog/003-create-maintenance-record.yaml
