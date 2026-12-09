@@ -13,6 +13,15 @@ export const formatDate = (iso?: string | null): string => {
   return iso
 }
 
+// Локальная дата «сегодня» в формате YYYY-MM-DD для ограничения полей с датой
+export const todayIso = (): string => {
+  const now = new Date()
+  const y = now.getFullYear()
+  const m = String(now.getMonth() + 1).padStart(2, '0')
+  const d = String(now.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
 export type MaintenanceStatus = 'OK' | 'DUE_SOON' | 'OVERDUE'
 
 export const MAINTENANCE_STATUSES: { code: MaintenanceStatus | ''; label: string }[] = [

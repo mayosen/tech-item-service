@@ -87,6 +87,8 @@ GET /api/equipment?sortBy=MAINTENANCE_STATUS&sortDir=DESC&maintenanceStatus=OVER
 }
 ```
 
+**Ограничение даты:** планируемое ТО не может быть в прошлом — минимальное допустимое значение — текущая дата. Дата в прошлом → `400 Bad Request`.
+
 ### Регистрация выполненного ТО
 
 `POST /api/equipment/{id}/maintenance-records` принимает тело:
@@ -100,6 +102,8 @@ GET /api/equipment?sortBy=MAINTENANCE_STATUS&sortDir=DESC&maintenanceStatus=OVER
 
 - `maintenanceDate` — обязательное, дата проведения ТО (формат `YYYY-MM-DD`).
 - `description` — обязательное (не пустое), описание выполненных работ.
+
+**Ограничение даты:** дата проведения ТО не может быть в будущем — максимальное допустимое значение — текущая дата. Дата в будущем → `400 Bad Request`.
 
 **Побочный эффект:** если у оборудования дата следующего ТО (`nextMaintenanceDate`) наступила или просрочена (≤ текущей даты), после регистрации выполненного ТО она **сбрасывается в `null`** (обслуживание считается выполненным, статус ТО становится `OK`). Если дата в будущем — остаётся без изменений.
 
@@ -135,6 +139,8 @@ GET /api/equipment?sortBy=MAINTENANCE_STATUS&sortDir=DESC&maintenanceStatus=OVER
 ]
 ```
 
+Поле `hasMaintenanceRecords` в элементе списка (`GET /api/equipment`) показывает, есть ли у оборудования хотя бы одна запись в истории, и используется фронтендом, чтобы скрыть/деактивировать кнопку «История» при отсутствии записей.
+
 ## Коды ответов
 
 | Код | Значение |
@@ -142,7 +148,7 @@ GET /api/equipment?sortBy=MAINTENANCE_STATUS&sortDir=DESC&maintenanceStatus=OVER
 | `200 OK` | успешный GET / PUT |
 | `201 Created` | оборудование создано, запись выполненного ТО создана |
 | `204 No Content` | удаление выполнено |
-| `400 Bad Request` | невалидные/пустые обязательные поля, пустая дата ТО, пустое описание ТО |
+| `400 Bad Request` | невалидные/пустые обязательные поля, пустая дата ТО, пустое описание ТО, планируемая дата ТО в прошлом, дата выполненного ТО в будущем |
 | `404 Not Found` | обращение к несуществующему `id` |
 
 ## Пример ответа (элемент списка)
@@ -154,7 +160,8 @@ GET /api/equipment?sortBy=MAINTENANCE_STATUS&sortDir=DESC&maintenanceStatus=OVER
   "type": "LATHE",
   "inventoryNumber": "001",
   "nextMaintenanceDate": "2026-12-04",
-  "maintenanceStatus": "DUE_SOON"
+  "maintenanceStatus": "DUE_SOON",
+  "hasMaintenanceRecords": true
 }
 ```
 

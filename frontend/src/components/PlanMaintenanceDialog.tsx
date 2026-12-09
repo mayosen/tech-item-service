@@ -1,4 +1,5 @@
 import { FormEvent, useState } from 'react'
+import { todayIso } from '../types'
 
 interface Props {
   equipmentName: string
@@ -17,11 +18,16 @@ export function PlanMaintenanceDialog({
 }: Props) {
   const [date, setDate] = useState(currentDate ?? '')
   const [error, setError] = useState<string | null>(null)
+  const min = todayIso()
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (!date) {
       setError('Укажите дату следующего технического обслуживания')
+      return
+    }
+    if (date < min) {
+      setError('Дата следующего ТО не может быть в прошлом')
       return
     }
     onSave(date)
@@ -41,6 +47,7 @@ export function PlanMaintenanceDialog({
           <input
             type="date"
             value={date}
+            min={min}
             onChange={(e) => setDate(e.target.value)}
             autoFocus
           />

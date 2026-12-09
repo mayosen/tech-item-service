@@ -5,6 +5,7 @@ export interface Equipment {
   inventoryNumber: string
   nextMaintenanceDate?: string | null
   maintenanceStatus?: string | null
+  hasMaintenanceRecords?: boolean
 }
 
 export interface MaintenanceRecord {

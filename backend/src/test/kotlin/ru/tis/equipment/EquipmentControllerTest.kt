@@ -42,6 +42,16 @@ class EquipmentControllerTest {
     }
 
     @Test
+    @DisplayName("должен вернуть флаг наличия записей истории в списке")
+    fun shouldReturnHasMaintenanceRecordsInList() {
+        every { service.search(null, null, null, null, null) } returns listOf(equipment.copy(hasMaintenanceRecords = true))
+
+        mockMvc.get("/api/equipment")
+            .andExpect { status { isOk() } }
+            .andExpect { jsonPath("$[0].hasMaintenanceRecords") { value(true) } }
+    }
+
+    @Test
     @DisplayName("должен вернуть отфильтрованный по типу список")
     fun shouldReturnFilteredListWhenTypeIsProvided() {
         every { service.search(null, EquipmentType.MILLING, null, null, null) } returns listOf(equipment)
@@ -154,6 +164,18 @@ class EquipmentControllerTest {
         mockMvc.put("/api/equipment/1/maintenance-date") {
             contentType = MediaType.APPLICATION_JSON
             content = """{}"""
+        }.andExpect { status { isBadRequest() } }
+    }
+
+    @Test
+    @DisplayName("должен вернуть 400 при планируемой дате ТО в прошлом")
+    fun shouldReturnBadRequestWhenPlannedDateInPast() {
+        every { service.updateMaintenanceDate(eq(1L), any()) } throws
+            ResponseStatusException(HttpStatus.BAD_REQUEST, "nextMaintenanceDate cannot be in the past")
+
+        mockMvc.put("/api/equipment/1/maintenance-date") {
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"nextMaintenanceDate":"2026-11-30"}"""
         }.andExpect { status { isBadRequest() } }
     }
 

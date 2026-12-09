@@ -11,4 +11,5 @@ data class Equipment(
     val inventoryNumber: String,
     val nextMaintenanceDate: LocalDate? = null,
     @Transient val maintenanceStatus: MaintenanceStatus? = null,
+    @Transient val hasMaintenanceRecords: Boolean = false,
 )

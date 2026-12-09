@@ -29,7 +29,7 @@ class EquipmentService(
                 val matchesType = type == null || equipment.type == type
                 matchesSearch && matchesType
             }
-            .map { withStatus(it) }
+            .map { withDetails(it) }
             .filter { maintenanceStatus == null || it.maintenanceStatus == maintenanceStatus }
             .let { sort(it, sortBy, sortDir) }
 
@@ -62,10 +62,10 @@ class EquipmentService(
     }
 
     fun findById(id: Long): Equipment =
-        withStatus(repository.findById(id).orElseThrow { notFound(id) })
+        withDetails(repository.findById(id).orElseThrow { notFound(id) })
 
     fun create(request: EquipmentRequest): Equipment =
-        withStatus(repository.save(toEntity(request)))
+        withDetails(repository.save(toEntity(request)))
 
     fun update(id: Long, request: EquipmentRequest): Equipment {
         val existing = repository.findById(id).orElseThrow { notFound(id) }
@@ -76,12 +76,15 @@ class EquipmentService(
             inventoryNumber = request.inventoryNumber,
             nextMaintenanceDate = existing.nextMaintenanceDate,
         )
-        return withStatus(repository.save(updated))
+        return withDetails(repository.save(updated))
     }
 
     fun updateMaintenanceDate(id: Long, date: LocalDate): Equipment {
+        if (date.isBefore(today())) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "nextMaintenanceDate cannot be in the past")
+        }
         val existing = repository.findById(id).orElseThrow { notFound(id) }
-        return withStatus(repository.save(existing.copy(nextMaintenanceDate = date)))
+        return withDetails(repository.save(existing.copy(nextMaintenanceDate = date)))
     }
 
     fun delete(id: Long) {
@@ -92,6 +95,9 @@ class EquipmentService(
     }
 
     fun addMaintenanceRecord(equipmentId: Long, request: MaintenanceRecordRequest): MaintenanceRecord {
+        if (request.maintenanceDate.isAfter(today())) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "maintenanceDate cannot be in the future")
+        }
         val equipment = repository.findById(equipmentId).orElseThrow { notFound(equipmentId) }
         if (equipment.nextMaintenanceDate != null && !equipment.nextMaintenanceDate.isAfter(today())) {
             repository.save(equipment.copy(nextMaintenanceDate = null))
@@ -118,8 +124,12 @@ class EquipmentService(
         inventoryNumber = request.inventoryNumber,
     )
 
-    private fun withStatus(equipment: Equipment): Equipment =
-        equipment.copy(maintenanceStatus = computeStatus(equipment))
+    private fun withDetails(equipment: Equipment): Equipment =
+        equipment.copy(
+            maintenanceStatus = computeStatus(equipment),
+            hasMaintenanceRecords =
+                equipment.id?.let { maintenanceRecordRepository.existsByEquipmentId(it) } ?: false,
+        )
 
     private fun computeStatus(equipment: Equipment): MaintenanceStatus {
         val date = equipment.nextMaintenanceDate ?: return MaintenanceStatus.OK

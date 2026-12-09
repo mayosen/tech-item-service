@@ -251,7 +251,8 @@ export default function App() {
                       )}
                       <IconButton
                         icon={<History size={18} />}
-                        tooltip="История обслуживания"
+                        tooltip={item.hasMaintenanceRecords ? 'История обслуживания' : 'Записей об обслуживании пока нет'}
+                        disabled={!item.hasMaintenanceRecords}
                         onClick={(e) => { e.stopPropagation(); toggleHistory(item) }}
                       />
                       <IconButton
