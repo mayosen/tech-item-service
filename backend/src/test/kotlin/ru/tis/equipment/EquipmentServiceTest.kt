@@ -338,7 +338,8 @@ class EquipmentServiceTest {
     @DisplayName("должен вернуть флаг наличия записей истории для оборудования")
     fun shouldReturnHasMaintenanceRecords() {
         every { repository.findAll() } returns listOf(equipment(1L))
-        every { maintenanceRecordRepository.existsByEquipmentId(1L) } returns true
+        every { maintenanceRecordRepository.findAllByEquipmentIdIn(listOf(1L)) } returns
+            listOf(MaintenanceRecord(1L, 1L, LocalDate.of(2026, 12, 1), "ТО"))
 
         val result = service.search(null, null)
 

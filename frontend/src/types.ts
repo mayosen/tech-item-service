@@ -13,7 +13,6 @@ export const formatDate = (iso?: string | null): string => {
   return iso
 }
 
-// Локальная дата «сегодня» в формате YYYY-MM-DD для ограничения полей с датой
 export const todayIso = (): string => {
   const now = new Date()
   const y = now.getFullYear()
