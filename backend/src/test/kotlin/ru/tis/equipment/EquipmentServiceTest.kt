@@ -15,7 +15,7 @@ import kotlin.test.assertFailsWith
 class EquipmentServiceTest {
 
     private val repository = mockk<EquipmentRepository>()
-    private val maintenanceRecordRepository = mockk<MaintenanceRecordRepository>()
+    private val maintenanceRecordRepository = mockk<MaintenanceRecordRepository>(relaxed = true)
     private val service = EquipmentService(repository, maintenanceRecordRepository)
 
     @Test
@@ -176,6 +176,33 @@ class EquipmentServiceTest {
     }
 
     @Test
+    @DisplayName("должен вернуть 400, если планируемая дата ТО в прошлом")
+    fun shouldRejectPlannedMaintenanceDateInPast() {
+        val fixedToday = LocalDate.of(2026, 12, 1)
+        val service = EquipmentService(repository, maintenanceRecordRepository, { fixedToday })
+        every { repository.findById(1L) } returns Optional.of(equipment(1L))
+
+        val exception = assertFailsWith<ResponseStatusException> {
+            service.updateMaintenanceDate(1L, fixedToday.minusDays(1))
+        }
+
+        assertEquals(400, exception.statusCode.value())
+    }
+
+    @Test
+    @DisplayName("должен принять планируемую дату ТО, равную сегодняшней")
+    fun shouldAcceptPlannedMaintenanceDateToday() {
+        val fixedToday = LocalDate.of(2026, 12, 1)
+        val service = EquipmentService(repository, maintenanceRecordRepository, { fixedToday })
+        every { repository.findById(1L) } returns Optional.of(equipment(1L))
+        every { repository.save(any()) } answers { firstArg() }
+
+        val updated = service.updateMaintenanceDate(1L, fixedToday)
+
+        assertEquals(fixedToday, updated.nextMaintenanceDate)
+    }
+
+    @Test
     @DisplayName("должен удалить существующее оборудование")
     fun shouldDeleteEquipment() {
         every { repository.existsById(1L) } returns true
@@ -278,6 +305,45 @@ class EquipmentServiceTest {
         }
 
         assertEquals(404, exception.statusCode.value())
+    }
+
+    @Test
+    @DisplayName("должен вернуть 400, если дата выполненного ТО в будущем")
+    fun shouldRejectPerformedMaintenanceDateInFuture() {
+        val fixedToday = LocalDate.of(2026, 12, 1)
+        val service = EquipmentService(repository, maintenanceRecordRepository, { fixedToday })
+        every { repository.findById(1L) } returns Optional.of(equipment(1L))
+
+        val exception = assertFailsWith<ResponseStatusException> {
+            service.addMaintenanceRecord(1L, MaintenanceRecordRequest(fixedToday.plusDays(1), "ТО"))
+        }
+
+        assertEquals(400, exception.statusCode.value())
+    }
+
+    @Test
+    @DisplayName("должен принять дату выполненного ТО, равную сегодняшней")
+    fun shouldAcceptPerformedMaintenanceDateToday() {
+        val fixedToday = LocalDate.of(2026, 12, 1)
+        val service = EquipmentService(repository, maintenanceRecordRepository, { fixedToday })
+        every { repository.findById(1L) } returns Optional.of(equipment(1L))
+        every { maintenanceRecordRepository.save(any()) } answers { firstArg() }
+
+        val created = service.addMaintenanceRecord(1L, MaintenanceRecordRequest(fixedToday, "ТО"))
+
+        assertEquals(fixedToday, created.maintenanceDate)
+    }
+
+    @Test
+    @DisplayName("должен вернуть флаг наличия записей истории для оборудования")
+    fun shouldReturnHasMaintenanceRecords() {
+        every { repository.findAll() } returns listOf(equipment(1L))
+        every { maintenanceRecordRepository.findAllByEquipmentIdIn(listOf(1L)) } returns
+            listOf(MaintenanceRecord(1L, 1L, LocalDate.of(2026, 12, 1), "ТО"))
+
+        val result = service.search(null, null)
+
+        assertEquals(true, result.single().hasMaintenanceRecords)
     }
 
     @Test

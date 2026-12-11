@@ -1,5 +1,6 @@
 import { FormEvent, useState } from 'react'
 import { MaintenanceRecordInput } from '../api/equipment'
+import { todayIso } from '../types'
 
 interface Props {
   equipmentName: string
@@ -17,11 +18,16 @@ export function RegisterMaintenanceDialog({
   const [date, setDate] = useState('')
   const [description, setDescription] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const max = todayIso()
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (!date || !description.trim()) {
       setError('Заполните дату проведения ТО и описание выполненных работ')
+      return
+    }
+    if (date > max) {
+      setError('Дата проведения ТО не может быть в будущем')
       return
     }
     onSave({ maintenanceDate: date, description: description.trim() })
@@ -38,7 +44,13 @@ export function RegisterMaintenanceDialog({
 
         <label>
           Дата проведения ТО *
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} autoFocus />
+          <input
+            type="date"
+            value={date}
+            max={max}
+            onChange={(e) => setDate(e.target.value)}
+            autoFocus
+          />
         </label>
 
         <label>
