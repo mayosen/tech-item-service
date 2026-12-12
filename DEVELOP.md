@@ -47,6 +47,25 @@ cd backend
 
 Приложение стартует на `http://localhost:8080`. Описание эндпоинтов и форматов — в `docs/API.md`.
 
+Вход в приложение — по логину/паролю (Spring Security). Предсозданные учётки: `employee/employee`, `technician/technician`, `manager/manager` (роли см. в `README.md`). В `docs/API.md` описан полный процесс входа/выхода и матрица доступа.
+
+### Генерация хэша пароля (ручное добавление пользователя)
+
+В проекте есть вспомогательный скрипт `ru.tis.tools.PasswordHashGenerator` (функция `main`), который запускается отдельно от приложения через Gradle-задачу:
+
+```bash
+cd backend
+./gradlew generatePasswordHash --args="<пароль>"   # печатает BCrypt-хэш
+```
+
+Применение: сгенерировать хэш и вставить нового пользователя вручную в таблицу `app_user`:
+
+```sql
+INSERT INTO app_user (username, password_hash, role) VALUES ('ivanov', '<hash>', 'EMPLOYEE');
+```
+
+Роль — одно из `EMPLOYEE` / `TECHNICIAN` / `MANAGER`. Таблица `app_user` универсальна, число пользователей не ограничено.
+
 ### Конфигурация окружения
 
 По умолчанию backend подключается к `localhost:5433` (docker-compose публикует PostgreSQL на хост-порт **5433**). При необходимости переопределить переменными окружения:

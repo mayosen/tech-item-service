@@ -48,23 +48,41 @@ EquipmentController → EquipmentService → EquipmentRepository (Spring Data JD
 
 - `Equipment(id, name, type, inventoryNumber, nextMaintenanceDate, maintenanceStatus)` — `maintenanceStatus` transient, вычисляется, **не персистится**.
 - `MaintenanceRecord(id, equipmentId, maintenanceDate, description)` — запись о выполненном ТО, привязана к оборудованию.
+- `AppUser(id, username, passwordHash, role)` — пользователь системы (таблица `app_user`).
 - `EquipmentType` — LATHE / MILLING / DRILLING / GRINDING (коды; русские названия мапит фронт).
 - `MaintenanceStatus` — OK / DUE_SOON / OVERDUE.
 
 Схема БД управляется **Liquibase** (YAML changelog в `db/changelog/`), применяется автоматически при старте приложения.
 
-**Роли:** реализованы как переключатель на фронте (без полноценного auth), с заложенным seam под будущий Spring Security (`CurrentUserProvider` на backend, централизованное состояние роли на frontend). Бэкенд роли не проверяет.
+### Авторизация и разграничение доступа (с пятого спринта)
+
+Авторизация — **Spring Security** (серверная сессия, form-login, пароли BCrypt). Пакет `ru.tis.auth`:
+
+- `SecurityConfig` — `SecurityFilterChain`: CSRF отключён, вход на `/api/login`, выход на `/api/logout`, `401`/`403` возвращаются как JSON. **Матрица доступа задана централизованно** через `requestMatchers(...).hasRole(...)` — см. `docs/API.md`.
+- `AppUserDetailsService` — загрузка пользователя из БД, authority `ROLE_<role>`.
+- `CurrentUserProvider` — единая точка чтения текущего пользователя (username + роль) из аутентифицированного principal. Ранее задокументированный seam (роль из заголовка) заменён на чтение из Spring Security.
+- `AuthController` — `GET /api/auth/me` возвращает `{ username, role }` для восстановления роли фронтом после перезагрузки.
+
+**Вспомогательный инструмент:** `ru.tis.tools.PasswordHashGenerator` (`main`, запускается отдельно через Gradle-задачу `generatePasswordHash`) — генерирует BCrypt-хэш пароля для ручного добавления пользователей.
+
+**Сводка о состоянии ТО:** `EquipmentService.getSummary()` + `GET /api/equipment/summary` (доступ — MANAGER) считает `EquipmentSummary` в памяти по тем же правилам статусов, что и реестр.
+
+> **Замечание:** в проекте две `main`-функции (приложение и `PasswordHashGenerator`), поэтому `mainClass` Spring Boot задан явно (`ru.tis.TechItemServiceApplicationKt`).
+
+**Роли (с пятого спринта):** полноценное разграничение доступа. Роль определяется при входе и проверяется на бэкенде (`401`/`403`); фронт дополнительно скрывает недоступные действия. Подробности и матрица — в `docs/API.md` и `docs/decisions/008-Sprint-5.md`.
 
 ## Frontend
 
 React + Vite (TypeScript), SPA-реестр оборудования (CRUD).
 
-- Компоненты: `EquipmentForm`, `PlanMaintenanceDialog`, `RegisterMaintenanceDialog`, `ConfirmDialog`, `IconButton`.
+- Компоненты: `EquipmentForm`, `PlanMaintenanceDialog`, `RegisterMaintenanceDialog`, `ConfirmDialog`, `IconButton`, `LoginScreen`, `SummaryView`.
+- **Авторизация:** `LoginScreen` (вход по логину/паролю), `api/auth.ts` (`login`/`logout`/`me`). Роль текущего пользователя хранится в состоянии `App`; при `401` на любом запросе приложение возвращает пользователя на экран входа.
+- **Ролевое скрытие UI:** добавление/редактирование/удаление — только EMPLOYEE; планирование и регистрация ТО — только TECHNICIAN; история — все роли; раздел «Сводка» — только MANAGER.
 - История обслуживания — **встроенный выпадающий список** в строке таблицы (не модальное окно): открывается по иконке «История», закрывается по той же иконке или клику по строке; записи — дочерний список с отступом слева.
-- Иконки действий в таблице — набор **lucide-react** (`CalendarPlus`, `ClipboardCheck`, `History`, `Pencil`, `Trash2`); у `IconButton` всплывающая подсказка на наведении (CSS `data-tooltip`) и `aria-label`.
-- Общение с backend — через `src/api/equipment.ts` (REST по `/api`).
+- **Сводка (`SummaryView`)** — карточки (всего / в норме / требуется ТО / просрочено) + таблица по типам; автообновление через polling `GET /api/equipment/summary` раз в 5 с. Карточки и ячейки таблицы кликабельны: клик переводит в реестр с нужным фильтром по типу и/или сортировкой по «Статус ТО» (карточка «Всего»/ячейка «Всего» — без сортировки; «В норме» — ASC; «Требуется ТО»/«Просрочено» — DESC).
+- Иконки действий в таблице — набор **lucide-react** (`CalendarPlus`, `ClipboardCheck`, `History`, `Pencil`, `Trash2`); у `IconButton` всплывающая подсказка позиционируется через JS (`position: fixed`) с зажимом по границам окна, чтобы текст не выходил за экран, плюс `aria-label`.
+- Общение с backend — через `src/api/equipment.ts` (REST по `/api`) и `src/api/auth.ts`; все запросы с `credentials: 'include'` (сессионная cookie).
 - Dev-сервер Vite проксирует `/api` на backend (`http://localhost:8080`) — см. `vite.config.ts`.
-- Роли — переключатель в шапке (см. выше).
 
 ## Развёртывание и поток данных
 

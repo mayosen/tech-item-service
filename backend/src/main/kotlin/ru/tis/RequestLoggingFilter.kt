@@ -30,7 +30,9 @@ class RequestLoggingFilter : OncePerRequestFilter() {
         filterChain: FilterChain,
     ) {
         val start = System.currentTimeMillis()
-        val requestBody = body(request.inputStream.readBytes())
+        // Тело запроса на /api/login содержит пароль — не логируем его.
+        val isLogin = request.requestURI == "/api/login"
+        val requestBody = if (isLogin) "(credentials redacted)" else body(request.inputStream.readBytes())
         val query = request.queryString?.takeIf { it.isNotBlank() }?.let { "?$it" } ?: ""
         log.info(
             ">>> {} {}{}\n    request body: {}",

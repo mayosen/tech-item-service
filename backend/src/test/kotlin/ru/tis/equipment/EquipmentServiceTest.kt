@@ -485,6 +485,50 @@ class EquipmentServiceTest {
         assertEquals(listOf(1L, 2L, 3L), result.map { it.id })
     }
 
+    @Test
+    @DisplayName("должен посчитать в сводке общее число станков и статусы ТО")
+    fun shouldComputeSummaryCounts() {
+        val fixedToday = LocalDate.of(2026, 12, 1)
+        val service = EquipmentService(repository, maintenanceRecordRepository, { fixedToday })
+        every { repository.findAll() } returns listOf(
+            equipment(1L).copy(nextMaintenanceDate = fixedToday.plusDays(30)),
+            equipment(2L, "6Р12", "002", EquipmentType.MILLING).copy(nextMaintenanceDate = fixedToday.plusDays(8)),
+            equipment(3L, "2Н135", "003", EquipmentType.DRILLING).copy(nextMaintenanceDate = fixedToday),
+            equipment(4L, "3Б722", "004", EquipmentType.GRINDING).copy(nextMaintenanceDate = fixedToday.plusDays(7)),
+            equipment(5L, "16К20", "005").copy(nextMaintenanceDate = fixedToday.minusDays(1)),
+        )
+
+        val summary = service.getSummary()
+
+        assertEquals(5, summary.total)
+        assertEquals(2, summary.ok)
+        assertEquals(2, summary.dueSoon)
+        assertEquals(1, summary.overdue)
+    }
+
+    @Test
+    @DisplayName("должен разбить сводку по типам, включая типы с нулевым количеством")
+    fun shouldBreakSummaryByTypeIncludingEmptyTypes() {
+        val fixedToday = LocalDate.of(2026, 12, 1)
+        val service = EquipmentService(repository, maintenanceRecordRepository, { fixedToday })
+        every { repository.findAll() } returns listOf(
+            equipment(1L, "16К20", "001", EquipmentType.LATHE).copy(nextMaintenanceDate = fixedToday.minusDays(2)),
+            equipment(2L, "6Р12", "002", EquipmentType.MILLING).copy(nextMaintenanceDate = fixedToday.plusDays(3)),
+        )
+
+        val byType = service.getSummary().byType
+
+        assertEquals(4, byType.size)
+        assertEquals(listOf("LATHE", "MILLING", "DRILLING", "GRINDING"), byType.map { it.type.name })
+        val lathe = byType.first { it.type == EquipmentType.LATHE }
+        assertEquals(1, lathe.total)
+        assertEquals(1, lathe.overdue)
+        val milling = byType.first { it.type == EquipmentType.MILLING }
+        assertEquals(1, milling.dueSoon)
+        val drilling = byType.first { it.type == EquipmentType.DRILLING }
+        assertEquals(0, drilling.total)
+    }
+
     private fun equipment(
         id: Long,
         name: String = "16К20",

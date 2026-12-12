@@ -26,6 +26,9 @@ class EquipmentController(private val service: EquipmentService) {
         @RequestParam(required = false) sortDir: SortDirection?,
     ): List<Equipment> = service.search(search, type, maintenanceStatus, sortBy, sortDir)
 
+    @GetMapping("/summary")
+    fun summary(): EquipmentSummary = service.getSummary()
+
     @GetMapping("/{id}")
     fun get(@PathVariable id: Long): Equipment = service.findById(id)
 
