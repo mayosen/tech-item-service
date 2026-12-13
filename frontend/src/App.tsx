@@ -6,13 +6,26 @@ import {
   MaintenanceRecord,
   MaintenanceRecordInput,
   equipmentApi,
+  setUnauthorizedHandler,
 } from './api/equipment'
-import { Role, ROLES, EQUIPMENT_TYPES, MAINTENANCE_STATUSES, typeLabel, formatDate, maintenanceStatusLabel } from './types'
+import { authApi } from './api/auth'
+import {
+  CurrentUser,
+  EQUIPMENT_TYPES,
+  MAINTENANCE_STATUSES,
+  RegistryNav,
+  typeLabel,
+  formatDate,
+  maintenanceStatusLabel,
+  roleLabel,
+} from './types'
 import { EquipmentForm } from './components/EquipmentForm'
 import { ConfirmDialog } from './components/ConfirmDialog'
 import { PlanMaintenanceDialog } from './components/PlanMaintenanceDialog'
 import { RegisterMaintenanceDialog } from './components/RegisterMaintenanceDialog'
 import { IconButton } from './components/IconButton'
+import { LoginScreen } from './components/LoginScreen'
+import { SummaryView } from './components/SummaryView'
 
 type SortField =
   | 'NAME'
@@ -28,7 +41,9 @@ interface SortState {
 
 export default function App() {
   const [items, setItems] = useState<Equipment[]>([])
-  const [role, setRole] = useState<Role>('EMPLOYEE')
+  const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null)
+  const [authLoading, setAuthLoading] = useState(true)
+  const [view, setView] = useState<'registry' | 'summary'>('registry')
   const [search, setSearch] = useState('')
   const [typeFilter, setTypeFilter] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
@@ -43,6 +58,24 @@ export default function App() {
   const [openHistoryId, setOpenHistoryId] = useState<number | null>(null)
   const [historyRecords, setHistoryRecords] = useState<MaintenanceRecord[]>([])
   const [historyLoading, setHistoryLoading] = useState(false)
+
+  const handleUnauthorized = useCallback(() => {
+    setCurrentUser(null)
+    setView('registry')
+  }, [])
+
+  useEffect(() => {
+    setUnauthorizedHandler(handleUnauthorized)
+    return () => setUnauthorizedHandler(null)
+  }, [handleUnauthorized])
+
+  useEffect(() => {
+    authApi
+      .me()
+      .then(setCurrentUser)
+      .catch(() => setCurrentUser(null))
+      .finally(() => setAuthLoading(false))
+  }, [])
 
   const load = useCallback(async () => {
     try {
@@ -89,8 +122,41 @@ export default function App() {
   }
 
   useEffect(() => {
-    load()
-  }, [load])
+    // Грузим реестр только будучи авторизованными; эффект перезапускается после входа
+    // (currentUser null → пользователь), чтобы не оставалась устаревшая ошибка 401 с первой загрузки.
+    if (currentUser) {
+      load()
+    }
+  }, [load, currentUser])
+
+  const handleLogin = async (username: string, password: string): Promise<boolean> => {
+    const res = await authApi.login(username, password)
+    if (!res.ok) return false
+    const me = await authApi.me()
+    if (!me) return false
+    setError(null)
+    setCurrentUser(me)
+    setView('registry')
+    return true
+  }
+
+  const handleLogout = async () => {
+    try {
+      await authApi.logout()
+    } finally {
+      setCurrentUser(null)
+      setView('registry')
+    }
+  }
+
+  // Переход со страницы сводки в реестр с нужным фильтром по типу и/или сортировкой по статусу ТО.
+  const navigateToRegistry = useCallback((nav: RegistryNav = {}) => {
+    setSearch('')
+    setTypeFilter(nav.type ?? '')
+    setStatusFilter('')
+    setSort(nav.sortBy ? { by: nav.sortBy as SortField, dir: nav.sortDir ?? 'ASC' } : null)
+    setView('registry')
+  }, [])
 
   const handleCreate = async (input: EquipmentInput) => {
     await equipmentApi.create(input)
@@ -149,151 +215,187 @@ export default function App() {
     }
   }
 
+  if (authLoading) {
+    return <p className="muted app">Загрузка…</p>
+  }
+
+  if (!currentUser) {
+    return <LoginScreen onLogin={handleLogin} />
+  }
+
+  const role = currentUser.role
+  const isEmployee = role === 'EMPLOYEE'
+  const isTechnician = role === 'TECHNICIAN'
+
   return (
     <div className="app">
       <header className="header">
         <h1>Реестр оборудования</h1>
-        <label className="role-switch">
-          Роль:
-          <select value={role} onChange={(e) => setRole(e.target.value as Role)}>
-            {ROLES.map((r) => (
-              <option key={r.code} value={r.code}>
-                {r.label}
-              </option>
-            ))}
-          </select>
-        </label>
-      </header>
-
-      <main>
-        <div className="toolbar">
-          <div className="filters">
-            <input
-              className="search-input"
-              type="search"
-              placeholder="Поиск по названию или инвентарному номеру"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
-              <option value="">Все типы</option>
-              {EQUIPMENT_TYPES.map((t) => (
-                <option key={t.code} value={t.code}>
-                  {t.label}
-                </option>
-              ))}
-            </select>
-            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-              <option value="">Все статусы</option>
-              {MAINTENANCE_STATUSES.map((s) => (
-                <option key={s.code} value={s.code}>
-                  {s.label}
-                </option>
-              ))}
-            </select>
-          </div>
-          <button className="btn primary" onClick={() => { setEditing(null); setFormOpen(true) }}>
-            Добавить оборудование
+        <div className="header-right">
+          {role === 'MANAGER' && (
+            <nav className="nav">
+              <button
+                className={`nav-btn${view === 'registry' ? ' active' : ''}`}
+                onClick={() => setView('registry')}
+              >
+                Реестр
+              </button>
+              <button
+                className={`nav-btn${view === 'summary' ? ' active' : ''}`}
+                onClick={() => setView('summary')}
+              >
+                Сводка
+              </button>
+            </nav>
+          )}
+          <span className="user-info">
+            {currentUser.username} · {roleLabel(role)}
+          </span>
+          <button className="btn" onClick={handleLogout}>
+            Выйти
           </button>
         </div>
+      </header>
 
-        {error && <div className="error">{error}</div>}
+      {view === 'summary' ? (
+        <SummaryView onNavigate={navigateToRegistry} />
+      ) : (
+        <main>
+          <div className="toolbar">
+            <div className="filters">
+              <input
+                className="search-input"
+                type="search"
+                placeholder="Поиск по названию или инвентарному номеру"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+              <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
+                <option value="">Все типы</option>
+                {EQUIPMENT_TYPES.map((t) => (
+                  <option key={t.code} value={t.code}>
+                    {t.label}
+                  </option>
+                ))}
+              </select>
+              <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+                <option value="">Все статусы</option>
+                {MAINTENANCE_STATUSES.map((s) => (
+                  <option key={s.code} value={s.code}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {isEmployee && (
+              <button className="btn primary" onClick={() => { setEditing(null); setFormOpen(true) }}>
+                Добавить оборудование
+              </button>
+            )}
+          </div>
 
-        {loading ? (
-          <p className="muted">Загрузка…</p>
-        ) : items.length === 0 ? (
-          <p className="empty">
-            {search.trim() || typeFilter || statusFilter
-              ? 'Оборудование по заданным условиям не найдено'
-              : 'Оборудование отсутствует'}
-          </p>
-        ) : (
-          <table className="table">
-            <thead>
-              <tr>
-                {sortableHeader('NAME', 'Наименование')}
-                {sortableHeader('TYPE', 'Тип')}
-                {sortableHeader('INVENTORY_NUMBER', 'Инвентарный номер')}
-                {sortableHeader('NEXT_MAINTENANCE_DATE', 'Дата след. ТО')}
-                {sortableHeader('MAINTENANCE_STATUS', 'Статус ТО')}
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((item) => (
-                <Fragment key={item.id}>
-                  <tr className={openHistoryId === item.id ? 'row-open' : ''} onClick={() => setOpenHistoryId(null)}>
-                    <td>{item.name}</td>
-                    <td>{typeLabel(item.type)}</td>
-                    <td>{item.inventoryNumber}</td>
-                    <td>{formatDate(item.nextMaintenanceDate)}</td>
-                    <td>
-                      {item.maintenanceStatus && (
-                        <span className={`badge badge-${item.maintenanceStatus.toLowerCase()}`}>
-                          {maintenanceStatusLabel(item.maintenanceStatus)}
-                        </span>
-                      )}
-                    </td>
-                    <td className="actions">
-                      {role === 'TECHNICIAN' && (
+          {error && <div className="error">{error}</div>}
+
+          {loading ? (
+            <p className="muted">Загрузка…</p>
+          ) : items.length === 0 ? (
+            <p className="empty">
+              {search.trim() || typeFilter || statusFilter
+                ? 'Оборудование по заданным условиям не найдено'
+                : 'Оборудование отсутствует'}
+            </p>
+          ) : (
+            <table className="table">
+              <thead>
+                <tr>
+                  {sortableHeader('NAME', 'Наименование')}
+                  {sortableHeader('TYPE', 'Тип')}
+                  {sortableHeader('INVENTORY_NUMBER', 'Инвентарный номер')}
+                  {sortableHeader('NEXT_MAINTENANCE_DATE', 'Дата след. ТО')}
+                  {sortableHeader('MAINTENANCE_STATUS', 'Статус ТО')}
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((item) => (
+                  <Fragment key={item.id}>
+                    <tr className={openHistoryId === item.id ? 'row-open' : ''} onClick={() => setOpenHistoryId(null)}>
+                      <td>{item.name}</td>
+                      <td>{typeLabel(item.type)}</td>
+                      <td>{item.inventoryNumber}</td>
+                      <td>{formatDate(item.nextMaintenanceDate)}</td>
+                      <td>
+                        {item.maintenanceStatus && (
+                          <span className={`badge badge-${item.maintenanceStatus.toLowerCase()}`}>
+                            {maintenanceStatusLabel(item.maintenanceStatus)}
+                          </span>
+                        )}
+                      </td>
+                      <td className="actions">
+                        {isTechnician && (
+                          <IconButton
+                            icon={<CalendarPlus size={18} />}
+                            tooltip="Планировать ТО"
+                            onClick={() => setMaintenanceTarget(item)}
+                          />
+                        )}
+                        {isTechnician && (
+                          <IconButton
+                            icon={<ClipboardCheck size={18} />}
+                            tooltip="Регистрировать ТО"
+                            onClick={() => setRegisterTarget(item)}
+                          />
+                        )}
                         <IconButton
-                          icon={<CalendarPlus size={18} />}
-                          tooltip="Планировать ТО"
-                          onClick={() => setMaintenanceTarget(item)}
+                          icon={<History size={18} />}
+                          tooltip={item.hasMaintenanceRecords ? 'История обслуживания' : 'Записей об обслуживании пока нет'}
+                          disabled={!item.hasMaintenanceRecords}
+                          onClick={(e) => { e.stopPropagation(); toggleHistory(item) }}
                         />
-                      )}
-                      {role === 'TECHNICIAN' && (
-                        <IconButton
-                          icon={<ClipboardCheck size={18} />}
-                          tooltip="Регистрировать ТО"
-                          onClick={() => setRegisterTarget(item)}
-                        />
-                      )}
-                      <IconButton
-                        icon={<History size={18} />}
-                        tooltip={item.hasMaintenanceRecords ? 'История обслуживания' : 'Записей об обслуживании пока нет'}
-                        disabled={!item.hasMaintenanceRecords}
-                        onClick={(e) => { e.stopPropagation(); toggleHistory(item) }}
-                      />
-                      <IconButton
-                        icon={<Pencil size={18} />}
-                        tooltip="Изменить"
-                        onClick={() => { setEditing(item); setFormOpen(true) }}
-                      />
-                      <IconButton
-                        icon={<Trash2 size={18} />}
-                        tooltip="Удалить"
-                        variant="danger"
-                        onClick={() => setDeleteTarget(item)}
-                      />
-                    </td>
-                  </tr>
-                  {openHistoryId === item.id && (
-                    <tr className="history-dropdown">
-                      <td colSpan={6}>
-                        {historyLoading ? (
-                          <p className="muted history-dropdown-empty">Загрузка…</p>
-                        ) : historyRecords.length === 0 ? (
-                          <p className="empty history-dropdown-empty">Записей об обслуживании пока нет</p>
-                        ) : (
-                          <ul className="history-dropdown-list">
-                            {historyRecords.map((record) => (
-                              <li key={record.id} className="history-dropdown-item">
-                                <span className="history-dropdown-date">{formatDate(record.maintenanceDate)}</span>
-                                <span>{record.description}</span>
-                              </li>
-                            ))}
-                          </ul>
+                        {isEmployee && (
+                          <IconButton
+                            icon={<Pencil size={18} />}
+                            tooltip="Изменить"
+                            onClick={() => { setEditing(item); setFormOpen(true) }}
+                          />
+                        )}
+                        {isEmployee && (
+                          <IconButton
+                            icon={<Trash2 size={18} />}
+                            tooltip="Удалить"
+                            variant="danger"
+                            onClick={() => setDeleteTarget(item)}
+                          />
                         )}
                       </td>
                     </tr>
-                  )}
-                </Fragment>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </main>
+                    {openHistoryId === item.id && (
+                      <tr className="history-dropdown">
+                        <td colSpan={6}>
+                          {historyLoading ? (
+                            <p className="muted history-dropdown-empty">Загрузка…</p>
+                          ) : historyRecords.length === 0 ? (
+                            <p className="empty history-dropdown-empty">Записей об обслуживании пока нет</p>
+                          ) : (
+                            <ul className="history-dropdown-list">
+                              {historyRecords.map((record) => (
+                                <li key={record.id} className="history-dropdown-item">
+                                  <span className="history-dropdown-date">{formatDate(record.maintenanceDate)}</span>
+                                  <span>{record.description}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </main>
+      )}
 
       {formOpen && (
         <EquipmentForm

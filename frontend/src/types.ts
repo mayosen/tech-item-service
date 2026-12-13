@@ -41,3 +41,34 @@ export const ROLES: { code: Role; label: string }[] = [
   { code: 'TECHNICIAN', label: 'Технический специалист' },
   { code: 'MANAGER', label: 'Руководитель' },
 ]
+
+export const roleLabel = (code: string): string =>
+  ROLES.find((r) => r.code === code)?.label ?? code
+
+export interface CurrentUser {
+  username: string
+  role: Role
+}
+
+export interface EquipmentTypeSummary {
+  type: string
+  total: number
+  ok: number
+  dueSoon: number
+  overdue: number
+}
+
+export interface EquipmentSummary {
+  total: number
+  ok: number
+  dueSoon: number
+  overdue: number
+  byType: EquipmentTypeSummary[]
+}
+
+/** Параметры перехода со страницы сводки в реестр (фильтр по типу и/или сортировка по статусу ТО). */
+export interface RegistryNav {
+  type?: string
+  sortBy?: string
+  sortDir?: 'ASC' | 'DESC'
+}

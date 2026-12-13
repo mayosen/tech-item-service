@@ -69,6 +69,26 @@ class EquipmentService(
         return items.sortedWith(if (sortDir == SortDirection.DESC) comparator.reversed() else comparator)
     }
 
+    fun getSummary(): EquipmentSummary {
+        val items = repository.findAll().map { withDetails(it, false) }
+        return EquipmentSummary(
+            total = items.size,
+            ok = items.count { it.maintenanceStatus == MaintenanceStatus.OK },
+            dueSoon = items.count { it.maintenanceStatus == MaintenanceStatus.DUE_SOON },
+            overdue = items.count { it.maintenanceStatus == MaintenanceStatus.OVERDUE },
+            byType = EquipmentType.entries.map { type ->
+                val typed = items.filter { it.type == type }
+                EquipmentTypeSummary(
+                    type = type,
+                    total = typed.size,
+                    ok = typed.count { it.maintenanceStatus == MaintenanceStatus.OK },
+                    dueSoon = typed.count { it.maintenanceStatus == MaintenanceStatus.DUE_SOON },
+                    overdue = typed.count { it.maintenanceStatus == MaintenanceStatus.OVERDUE },
+                )
+            },
+        )
+    }
+
     fun findById(id: Long): Equipment {
         val equipment = repository.findById(id).orElseThrow { notFound(id) }
         return withDetails(equipment, hasRecords(equipment))

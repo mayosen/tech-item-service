@@ -23,6 +23,7 @@ repositories {
 dependencies {
 	implementation("org.springframework.boot:spring-boot-starter-data-jdbc")
 	implementation("org.springframework.boot:spring-boot-starter-liquibase")
+	implementation("org.springframework.boot:spring-boot-starter-security")
 	implementation("org.springframework.boot:spring-boot-starter-validation")
 	implementation("org.springframework.boot:spring-boot-starter-webmvc")
 	implementation("org.jetbrains.kotlin:kotlin-reflect")
@@ -30,11 +31,21 @@ dependencies {
 	runtimeOnly("org.postgresql:postgresql")
 	testImplementation("org.springframework.boot:spring-boot-starter-data-jdbc-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-liquibase-test")
+	testImplementation("org.springframework.boot:spring-boot-starter-security-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-validation-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
 	testImplementation("io.mockk:mockk:1.13.13")
 	testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
 	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+// Вспомогательная задача: генерирует BCrypt-хэш пароля для ручного добавления пользователя.
+// Запуск: ./gradlew generatePasswordHash --args="<пароль>"
+tasks.register<JavaExec>("generatePasswordHash") {
+	group = "utils"
+	description = "Генерирует BCrypt-хэш пароля (для ручного добавления пользователя в БД)"
+	classpath = sourceSets.main.get().runtimeClasspath
+	mainClass.set("ru.tis.tools.PasswordHashGeneratorKt")
 }
 
 kotlin {
@@ -45,4 +56,14 @@ kotlin {
 
 tasks.withType<Test> {
 	useJUnitPlatform()
+}
+
+// В проекте две main-функции (приложение и вспомогательный PasswordHashGenerator),
+// поэтому main-класс Spring Boot приложения задаём явно.
+tasks.bootJar {
+	mainClass.set("ru.tis.TechItemServiceApplicationKt")
+}
+
+tasks.bootRun {
+	mainClass.set("ru.tis.TechItemServiceApplicationKt")
 }

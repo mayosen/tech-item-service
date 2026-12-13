@@ -226,4 +226,22 @@ class EquipmentControllerTest {
             .andExpect { status { isOk() } }
             .andExpect { jsonPath("$[0].description") { value("ТО декабрь") } }
     }
+
+    @Test
+    @DisplayName("должен вернуть сводку по оборудованию")
+    fun shouldReturnEquipmentSummary() {
+        every { service.getSummary() } returns EquipmentSummary(
+            total = 5,
+            ok = 2,
+            dueSoon = 2,
+            overdue = 1,
+            byType = listOf(EquipmentTypeSummary(EquipmentType.LATHE, 3, 1, 1, 1)),
+        )
+
+        mockMvc.get("/api/equipment/summary")
+            .andExpect { status { isOk() } }
+            .andExpect { jsonPath("$.total") { value(5) } }
+            .andExpect { jsonPath("$.overdue") { value(1) } }
+            .andExpect { jsonPath("$.byType[0].type") { value("LATHE") } }
+    }
 }
